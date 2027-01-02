@@ -22,15 +22,13 @@ func profilePath(cfg config.Config, profileName string) string {
 }
 
 func getProfileNameFromFilename(filename string) string {
-	cfg := config.Get()
-	p := strings.Replace(
-		filename,
-		cfg.ProfilesFolder+"/", "", -1,
-	)
-	p = strings.Replace(p, ".yml", "", -1)
-	p = strings.Replace(p, ".", "", -1)
+	p := filepath.Base(filename)
+	p = strings.TrimPrefix(p, ".")
+	if trimmed, ok := strings.CutSuffix(p, ".yml"); ok {
+		return trimmed
+	}
 
-	return p
+	return strings.TrimSuffix(p, ".yaml")
 }
 
 func fileExist(file string) bool {

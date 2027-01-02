@@ -330,3 +330,49 @@ func TestSaveProfileNoName(t *testing.T) {
 		t.Error("SaveProfile with no name returned no error")
 	}
 }
+
+// TestGetProfileNameFromFilenamePreservesDots is the regression test for #27:
+// stripping every dot from the filename turned .foo.bar.yml into "foobar"
+// instead of "foo.bar".
+func TestGetProfileNameFromFilenamePreservesDots(t *testing.T) {
+	cases := []struct {
+		filename string
+		want     string
+	}{
+		{"/tmp/profiles/.demo.yml", "demo"},
+		{"/tmp/profiles/.foo.bar.yml", "foo.bar"},
+		{"/tmp/profiles/.foo.bar.baz.yml", "foo.bar.baz"},
+		{"/tmp/profiles/foo.bar.yaml", "foo.bar"},
+		{"/tmp/profiles/.foo.bar.yaml", "foo.bar"},
+		{"/tmp/profiles/.my.yml.profile.yml", "my.yml.profile"},
+	}
+
+	for _, tc := range cases {
+		if got := getProfileNameFromFilename(tc.filename); got != tc.want {
+			t.Errorf("getProfileNameFromFilename(%q) = %q, want %q", tc.filename, got, tc.want)
+		}
+	}
+}
+
+// TestListProfilesPreservesDotsInProfileName exercises ListProfiles end-to-end
+// against a profile whose name contains dots (e.g. foo.bar -> .foo.bar.yml).
+func TestListProfilesPreservesDotsInProfileName(t *testing.T) {
+	profilesFolder := t.TempDir()
+	writeFile(t, profilesFolder, ".foo.bar.yml", "profile_name: foo.bar\nFOO: bar\n")
+	writeFile(t, profilesFolder, "baz.qux.yaml", "profile_name: baz.qux\n")
+
+	viper.Set("profilesFolder", profilesFolder)
+	t.Cleanup(func() { viper.Set("profilesFolder", "") })
+
+	got, err := ListProfiles(profilesFolder)
+	if err != nil {
+		t.Fatalf("ListProfiles(): %v", err)
+	}
+
+	slices.Sort(got)
+	want := []string{"baz.qux", "foo.bar"}
+
+	if !slices.Equal(got, want) {
+		t.Errorf("ListProfiles() = %v, want %v", got, want)
+	}
+}
